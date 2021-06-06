@@ -24,6 +24,7 @@ interface
 {$INCLUDE TestDefines.inc}
 {$INCLUDE ..\..\Source\DECOptions.inc}
 
+{$IF CompilerVersion >= 24.0} // Too many local constants for Delphi XE2 and older
 uses
   System.SysUtils, System.Classes, Generics.Collections,
   {$IFDEF DUnitX}
@@ -142829,4 +142830,9 @@ initialization
                             TestTHash_SHA3_384.Suite,
                             TestTHash_SHA3_512.Suite]);
   {$ENDIF}
+
+{$ELSE}
+implementation
+{$IFEND}
+
 end.
