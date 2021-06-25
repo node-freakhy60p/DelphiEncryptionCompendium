@@ -37,9 +37,25 @@ uses
   DECFormatBase, DECHashBitBase, TestDECHash;
 
 type
+  /// <summary>
+  ///   Base class for the SHA3 tests, provides loading the test data from files
+  /// </summary>
+  TestTHash_SHA3_Base = class(THash_TestBase)
+  strict protected
+    /// <summary>
+    ///   Loads data stored in the rsp files provided by NIST into the test
+    ///   data lists. Any exceptions will be caught and entries with wrong format
+    ///   ignored.
+    /// </summary>
+    /// <param name="FileName">
+    ///   Namne of the file to load
+    /// </param>
+    procedure LoadTestDataFile(FileName: string);
+  end;
+
   // Test methods for class THash_SHA3_224
   {$IFDEF DUnitX} [TestFixture] {$ENDIF}
-  TestTHash_SHA3_224 = class(THash_TestBase)
+  TestTHash_SHA3_224 = class(TestTHash_SHA3_Base)
   strict protected
     /// <summary>
     ///   Some tests need to set the SHA3 specific padding byte and final bit length
@@ -117,6 +133,20 @@ implementation
 
 uses
   DECFormat;
+
+{ TestTHash_SHA3_Base }
+
+procedure TestTHash_SHA3_Base.LoadTestDataFile(FileName: string);
+var
+  Contents : TStringList;
+begin
+  Contents := TStringList.Create;
+  try
+    Contents.LoadFromFile(FileName);
+  finally
+    Contents.Free;
+  end;
+end;
 
 { TestTHash_SHA3_224 }
 
