@@ -50,7 +50,16 @@ type
     /// <param name="FileName">
     ///   Namne of the file to load
     /// </param>
-    procedure LoadTestDataFile(FileName: string);
+    /// <param name="TestData">
+    ///   Interface to the test data management instance
+    /// </param>
+    /// <param name="HashInst">
+    ///   Instance of the hashing class to be tested for calculating the UTF-string
+    ///   test data.
+    /// </param>
+    procedure LoadTestDataFile(FileName : string;
+                               TestData : IHashTestDataContainer;
+                               HashInst : TDECHashAuthentication);
   end;
 
   // Test methods for class THash_SHA3_224
@@ -136,13 +145,48 @@ uses
 
 { TestTHash_SHA3_Base }
 
-procedure TestTHash_SHA3_Base.LoadTestDataFile(FileName: string);
+procedure TestTHash_SHA3_Base.LoadTestDataFile(FileName : string;
+                                               TestData : IHashTestDataContainer;
+                                               HashInst : TDECHashAuthentication);
 var
-  Contents : TStringList;
+  Contents     : TStringList;
+  FileRow, s1  : string;
+  UTFHash      : string;
+  FinalByteLen : Integer;
+  lDataRow     : IHashTestDataRowSetup;
 begin
   Contents := TStringList.Create;
   try
     Contents.LoadFromFile(FileName);
+
+    for FileRow in Contents do
+    begin
+      if FileRow.StartsWith('Len') then
+      begin
+        lDataRow := FTestData.AddRow;
+
+        s1 := FileRow.Remove(0, 6);
+        lDataRow.FinalBitLength := s1.trim.ToInteger mod 8;
+        Continue;
+      end;
+
+      if FileRow.StartsWith('Msg') then
+      begin
+        s1 := FileRow.Remove(0, 6);
+        UTFHash := BytesToRawString(TFormat_HEXL.Encode(
+                     System.SysUtils.BytesOf(HashInst.CalcString(TFormat_HexL.Decode(s1)))));
+
+        lDataRow.ExpectedOutputUTFStrTest := UTFHash;
+        Continue;
+      end;
+
+      if FileRow.StartsWith('MD') then
+      begin
+        s1 := FileRow.Remove(0, 5);
+        lDataRow.ExpectedOutput := s1;
+        Continue;
+      end;
+    end;
   finally
     Contents.Free;
   end;
@@ -168,6 +212,8 @@ begin
   // All specified data sources are for the non unicode expected outputs
   inherited;
   FHash := THash_SHA3_224.Create;
+
+  LoadTestDataFile('..\..\Unit Tests\Data\SHA3_224ShortMsg.rsp', FTestData, FHash);
 
   // Source: https://csrc.nist.gov/CSRC/media/Projects/Cryptographic-Standards-
   //         and-Guidelines/documents/examples/SHA3-224_1600.pdf
