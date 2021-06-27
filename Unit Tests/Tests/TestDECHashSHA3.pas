@@ -41,6 +41,21 @@ type
   ///   Base class for the SHA3 tests, provides loading the test data from files
   /// </summary>
   TestTHash_SHA3_Base = class(THash_TestBase)
+  strict private
+    /// <summary>
+    ///   Calculate the Unicode hash value of the given test data
+    /// </summary>
+    /// <param name="TestData">
+    ///   Test data as lower case Hex-Value
+    /// </param>
+    /// <param name="HashInst">
+    ///   Instance of the hash algorithm used
+    /// </param>
+    /// <returns>
+    ///   Calculated lower case hex formatted hash over the test data
+    /// </returns>
+    function CalcUnicodeHash(TestData : string;
+                             HashInst : TDECHashAuthentication): RawByteString;
   strict protected
     /// <summary>
     ///   Loads data stored in the rsp files provided by NIST into the test
@@ -151,10 +166,11 @@ procedure TestTHash_SHA3_Base.LoadTestDataFile(FileName : string;
 var
   Contents     : TStringList;
   FileRow, s1  : string;
-  UTFHash      : string;
-  FinalByteLen : Integer;
+  Len          : Int32;
+  FinalByteLen : Int16;
   lDataRow     : IHashTestDataRowSetup;
 begin
+  Len      := 0;
   Contents := TStringList.Create;
   try
     Contents.LoadFromFile(FileName);
@@ -165,31 +181,50 @@ begin
       begin
         lDataRow := FTestData.AddRow;
 
-        s1 := FileRow.Remove(0, 6);
-        lDataRow.FinalBitLength := s1.trim.ToInteger mod 8;
+        s1  := FileRow.Remove(0, 6);
+        Len := s1.trim.ToInteger;
+        FinalByteLen := Len mod 8;
+        lDataRow.FinalBitLength := FinalByteLen;
+        THash_SHA3Base(HashInst).FinalByteLength := FinalByteLen;
         Continue;
       end;
 
       if FileRow.StartsWith('Msg') then
       begin
         s1 := FileRow.Remove(0, 6);
-        UTFHash := BytesToRawString(TFormat_HEXL.Encode(
-                     System.SysUtils.BytesOf(HashInst.CalcString(TFormat_HexL.Decode(s1)))));
 
-        lDataRow.ExpectedOutputUTFStrTest := UTFHash;
+        if (Len > 0) then
+        begin
+          lDataRow.AddInputVector(TFormat_HexL.Decode(RawByteString(s1)));
+          lDataRow.ExpectedOutputUTFStrTest := CalcUnicodeHash(s1, HashInst);
+        end
+        else
+        begin
+          lDataRow.AddInputVector('');
+          lDataRow.ExpectedOutputUTFStrTest := CalcUnicodeHash('', HashInst);
+        end;
+
         Continue;
       end;
 
       if FileRow.StartsWith('MD') then
       begin
         s1 := FileRow.Remove(0, 5);
-        lDataRow.ExpectedOutput := s1;
+        lDataRow.ExpectedOutput := RawByteString(s1);
         Continue;
       end;
     end;
   finally
     Contents.Free;
   end;
+end;
+
+function TestTHash_SHA3_Base.CalcUnicodeHash(TestData : string;
+                                             HashInst : TDECHashAuthentication): RawByteString;
+begin
+  Result := BytesToRawString(TFormat_HEXL.Encode(
+               System.SysUtils.BytesOf(HashInst.CalcString(
+                 string(TFormat_HexL.Decode(RawByteString(TestData)))))));
 end;
 
 { TestTHash_SHA3_224 }
@@ -214,7 +249,7 @@ begin
   FHash := THash_SHA3_224.Create;
 
   LoadTestDataFile('..\..\Unit Tests\Data\SHA3_224ShortMsg.rsp', FTestData, FHash);
-
+exit;
   // Source: https://csrc.nist.gov/CSRC/media/Projects/Cryptographic-Standards-
   //         and-Guidelines/documents/examples/SHA3-224_1600.pdf
   lDataRow := FTestData.AddRow;
